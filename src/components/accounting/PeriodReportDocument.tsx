@@ -2,7 +2,7 @@
 
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
-import { Printer, X } from "lucide-react";
+import { Download, X } from "lucide-react";
 import type { PeriodReport } from "@/lib/accounting-period-report";
 import { formatCad } from "@/lib/money";
 
@@ -13,19 +13,46 @@ type Props = {
 };
 
 const REPORT_STYLES = `
-.period-report { color: #0f172a; font-size: 13px; line-height: 1.45; }
-.period-report .report-hero { margin-bottom: 28px; }
-.period-report .report-hero h1 { font-size: 1.35rem; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.02em; }
-.period-report .report-hero .period { color: #475569; font-size: 15px; margin: 0 0 4px; }
-.period-report .report-hero .meta { color: #94a3b8; font-size: 12px; margin: 0; }
-.period-report .report-section { margin-top: 32px; }
+.period-report { color: #0f172a; font-size: 13px; line-height: 1.5; }
+.period-report .report-hero {
+  margin-bottom: 28px; padding: 24px 28px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+  border-radius: 14px; color: #f8fafc;
+}
+.period-report .report-hero h1 { font-size: 1.5rem; font-weight: 700; margin: 0 0 8px; letter-spacing: -0.02em; }
+.period-report .report-hero .period { color: #e2e8f0; font-size: 1.05rem; margin: 0 0 10px; font-weight: 500; }
+.period-report .report-hero .meta { color: #94a3b8; font-size: 12px; margin: 0; line-height: 1.5; }
+.period-report .report-kpi-row {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 28px;
+}
+@media (max-width: 720px) {
+  .period-report .report-kpi-row { grid-template-columns: 1fr; }
+}
+.period-report .report-kpi {
+  border-radius: 12px; padding: 16px 18px; border: 1px solid #e2e8f0; background: #fff;
+}
+.period-report .report-kpi .kpi-label {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; margin: 0 0 6px;
+}
+.period-report .report-kpi .kpi-value {
+  font-size: 1.35rem; font-weight: 800; margin: 0; font-variant-numeric: tabular-nums;
+}
+.period-report .report-kpi.kpi-revenue { border-color: #a7f3d0; background: #ecfdf5; }
+.period-report .report-kpi.kpi-revenue .kpi-value { color: #047857; }
+.period-report .report-kpi.kpi-expense { border-color: #fecdd3; background: #fff1f2; }
+.period-report .report-kpi.kpi-expense .kpi-value { color: #be123c; }
+.period-report .report-kpi.kpi-net { border-color: #cbd5e1; background: #f8fafc; }
+.period-report .report-kpi.kpi-net .kpi-value.positive { color: #047857; }
+.period-report .report-kpi.kpi-net .kpi-value.negative { color: #be123c; }
+.period-report .report-section { margin-top: 36px; }
 .period-report .report-section-title {
-  font-size: 13px; font-weight: 700; color: #334155; margin: 0 0 12px;
-  padding-bottom: 8px; border-bottom: 2px solid #e2e8f0;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 14px; font-weight: 700; color: #1e293b; margin: 0 0 6px;
+  padding-left: 12px; border-left: 4px solid #3b82f6;
   letter-spacing: 0.01em;
 }
 .period-report .report-section-hint {
-  font-size: 11px; color: #64748b; margin: -4px 0 12px; line-height: 1.4;
+  font-size: 12px; color: #64748b; margin: 0 0 14px; line-height: 1.45; padding-left: 16px;
 }
 .period-report .report-card-label {
   font-size: 12px; font-weight: 600; margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.06em;
@@ -323,60 +350,100 @@ export function PeriodReportDocument({
         ["Dépenses fixes", formatCad(report.expenses.fixedExpensesCents)],
       ];
 
-  const openPrintWindow = () => {
+  const downloadReportFile = () => {
     const root = document.getElementById("period-report-document-body");
     if (!root) return;
-    const w = window.open("", "_blank", "noopener,noreferrer");
-    if (!w) return;
-    w.document.write(reportDocumentHtml(report, root.innerHTML));
-    w.document.close();
-    w.focus();
-    setTimeout(() => w.print(), 300);
+    const html = reportDocumentHtml(report, root.innerHTML);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rapport-comptable_${report.from}_${report.to}.html`;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   };
 
   const netPositive = report.netCents >= 0;
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex flex-col bg-slate-900/50"
+      className="fixed inset-0 z-[100] flex flex-col bg-slate-900/60 backdrop-blur-sm"
       role="dialog"
       aria-modal
       aria-labelledby="period-report-title"
     >
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 print:hidden">
-        <p className="font-semibold text-slate-800 truncate" id="period-report-title">
-          Rapport comptable — {periodLabel}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-secondary" onClick={openPrintWindow}>
-            <Printer className="h-4 w-4" />
-            Imprimer / PDF
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 shadow-sm">
+        <div className="min-w-0">
+          <p className="font-semibold text-slate-900 truncate" id="period-report-title">
+            Rapport détaillé
+          </p>
+          <p className="text-xs text-slate-500 truncate">{periodLabel}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button
+            type="button"
+            className="btn-primary inline-flex items-center gap-2"
+            onClick={downloadReportFile}
+          >
+            <Download className="h-4 w-4" />
+            Télécharger
           </button>
-          <button type="button" className="btn-secondary" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-secondary inline-flex items-center gap-2"
+            onClick={onClose}
+          >
             <X className="h-4 w-4" />
             Fermer
           </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-slate-100 p-4 print:bg-white print:p-0">
+      <div className="flex-1 overflow-y-auto bg-gradient-to-b from-slate-100 to-slate-200/80 p-4 sm:p-6">
         <div
           id="period-report-document-body"
-          className="period-report mx-auto max-w-5xl bg-white rounded-xl shadow-sm p-6 sm:p-10 print:shadow-none print:max-w-none print:rounded-none"
+          className="period-report mx-auto max-w-5xl bg-white rounded-2xl shadow-lg ring-1 ring-slate-200/80 p-6 sm:p-10"
         >
           <style dangerouslySetInnerHTML={{ __html: REPORT_STYLES }} />
 
           <header className="report-hero">
-            <h1>Rapport comptable — Garderie</h1>
-            <p className="period">{periodLabel}</p>
+            <h1>Rapport comptable</h1>
+            <p className="period">Les Amis Bout de Choux · {periodLabel}</p>
             <p className="meta">
-              {report.daysWithJournal} jour(s) saisi(s) dans le journal ·{" "}
-              {report.statutoryHolidayDates.length} jour(s) férié(s) comptabilisé(s)
+              {report.daysWithJournal} jour(s) avec journal saisi ·{" "}
+              {report.statutoryHolidayDates.length} jour(s) férié(s) dans le calcul
+              {report.statutoryHolidayDates.length > 0
+                ? ` (${report.statutoryHolidayDates.join(", ")})`
+                : ""}
             </p>
           </header>
 
+          <div className="report-kpi-row" aria-label="Synthèse rapide">
+            <div className="report-kpi kpi-revenue">
+              <p className="kpi-label">Total revenus</p>
+              <p className="kpi-value">{formatCad(report.revenue.totalCents)}</p>
+            </div>
+            <div className="report-kpi kpi-expense">
+              <p className="kpi-label">Total dépenses</p>
+              <p className="kpi-value">{formatCad(report.expenses.totalCents)}</p>
+            </div>
+            <div className="report-kpi kpi-net">
+              <p className="kpi-label">Résultat net</p>
+              <p className={`kpi-value ${netPositive ? "positive" : "negative"}`}>
+                {formatCad(report.netCents)}
+              </p>
+            </div>
+          </div>
+
           <section className="report-section">
-            <h2 className="report-section-title">1 — Budget global (synthèse)</h2>
+            <h2 className="report-section-title">1. Budget global</h2>
+            <p className="report-section-hint">
+              Vue d&apos;ensemble revenus / dépenses par grande catégorie (même totaux que les
+              cartes ci-dessus).
+            </p>
             <div className="report-summary-grid">
               <div>
                 <p className="report-card-label revenue">Revenus</p>
@@ -414,8 +481,12 @@ export function PeriodReportDocument({
           {showSalaryDetails && (
             <section className="report-section">
               <h2 className="report-section-title">
-                2 — Salaires et charges par employée
+                2. Salaires et charges par employée
               </h2>
+              <p className="report-section-hint">
+                Heures payables, brut, indemnités vacances, maladie, cotisations employeur et
+                fériés pour la période choisie.
+              </p>
               <ReportTable
                 tableClassName="report-table--payroll"
                 headers={[
@@ -441,8 +512,11 @@ export function PeriodReportDocument({
 
           <section className="report-section">
             <h2 className="report-section-title">
-              {showSalaryDetails ? "3 — Revenus détaillés" : "2 — Revenus détaillés"}
+              {showSalaryDetails ? "3. Revenus détaillés" : "2. Revenus détaillés"}
             </h2>
+            <p className="report-section-hint">
+              Chaque ligne de revenu enregistrée dans les journaux de la période.
+            </p>
             <ReportTable
               headers={[
                 { label: "Description" },
@@ -456,11 +530,12 @@ export function PeriodReportDocument({
 
           <section className="report-section">
             <h2 className="report-section-title">
-              {showSalaryDetails ? "4 — Dépenses" : "3 — Dépenses"}
+              {showSalaryDetails ? "4. Dépenses détaillées" : "3. Dépenses détaillées"}
             </h2>
             <p className="report-section-hint">
-              Dépenses fixes et variables (point 5), tranches
-              comptables incluses.
+              <strong>Variable</strong> = saisie au journal du jour · <strong>Fixe</strong> =
+              dépenses fixes (rubrique 5). Les colonnes période et facture indiquent les
+              répartitions sur plusieurs mois le cas échéant.
             </p>
             <ReportTable
               headers={[
@@ -496,8 +571,12 @@ export function PeriodReportDocument({
           {showSalaryDetails && report.holidayIndemnityLines.length > 0 && (
             <section className="report-section">
               <h2 className="report-section-title">
-                5 — Détail jours fériés (Québec)
+                5. Jours fériés (Québec)
               </h2>
+              <p className="report-section-hint">
+                Indemnité = 1/20 du salaire brut des 4 semaines complètes avant la semaine du
+                férié.
+              </p>
               <ReportTable
                 tableClassName="report-table--holiday"
                 headers={[

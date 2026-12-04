@@ -171,8 +171,8 @@ export function PeriodAnalysisPanel({
           règle québécoise : <strong>1/20 du salaire brut</strong> sur les{" "}
           <strong>4 semaines complètes</strong> avant la semaine du férié. Après{" "}
           <strong>Calculer</strong>, ouvrez le{" "}
-          <strong>rapport détaillé (style Excel)</strong> pour imprimer ou enregistrer
-          en PDF.
+          <strong>rapport détaillé</strong> pour consulter ou{" "}
+          <strong>télécharger</strong> un fichier sur votre ordinateur.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm block">
@@ -278,7 +278,7 @@ export function PeriodAnalysisPanel({
                 disabled={loading}
               >
                 <FileSpreadsheet className="h-4 w-4" />
-                Rapport détaillé (style Excel)
+                Ouvrir le rapport détaillé
               </button>
             </div>
             <p className="text-sm text-slate-500">
