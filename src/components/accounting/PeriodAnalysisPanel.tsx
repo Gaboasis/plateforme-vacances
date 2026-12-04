@@ -172,7 +172,7 @@ export function PeriodAnalysisPanel({
           <strong>4 semaines complètes</strong> avant la semaine du férié. Après{" "}
           <strong>Calculer</strong>, ouvrez le{" "}
           <strong>rapport détaillé</strong> pour consulter ou{" "}
-          <strong>télécharger</strong> un fichier sur votre ordinateur.
+          <strong>télécharger un PDF</strong> sur votre ordinateur.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm block">

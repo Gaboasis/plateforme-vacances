@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Download, X } from "lucide-react";
 import type { PeriodReport } from "@/lib/accounting-period-report";
+import { downloadElementAsPdf } from "@/lib/download-period-report-pdf";
 import { formatCad } from "@/lib/money";
 
 type Props = {
@@ -118,32 +120,6 @@ const REPORT_STYLES = `
   .period-report .report-section { break-inside: avoid-page; }
 }
 `;
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function reportDocumentHtml(report: PeriodReport, bodyInner: string): string {
-  const title = `Rapport comptable ${report.from} — ${report.to}`;
-  return `<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8" />
-  <title>${escapeHtml(title)}</title>
-  <style>${REPORT_STYLES}
-    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 24px; }
-    @media print { body { margin: 12px; } }
-  </style>
-</head>
-<body>
-${bodyInner}
-</body>
-</html>`;
-}
 
 type ColAlign = "left" | "right";
 
@@ -350,20 +326,26 @@ export function PeriodReportDocument({
         ["Dépenses fixes", formatCad(report.expenses.fixedExpensesCents)],
       ];
 
-  const downloadReportFile = () => {
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+
+  const downloadReportPdf = async () => {
     const root = document.getElementById("period-report-document-body");
-    if (!root) return;
-    const html = reportDocumentHtml(report, root.innerHTML);
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `rapport-comptable_${report.from}_${report.to}.html`;
-    a.rel = "noopener";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    if (!root || pdfBusy) return;
+    setPdfBusy(true);
+    setPdfError("");
+    try {
+      await downloadElementAsPdf(
+        root,
+        `rapport-comptable_${report.from}_${report.to}.pdf`
+      );
+    } catch (e) {
+      setPdfError(
+        e instanceof Error ? e.message : "Impossible de créer le PDF. Réessayez."
+      );
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
   const netPositive = report.netCents >= 0;
@@ -385,11 +367,12 @@ export function PeriodReportDocument({
         <div className="flex flex-wrap gap-2 shrink-0">
           <button
             type="button"
-            className="btn-primary inline-flex items-center gap-2"
-            onClick={downloadReportFile}
+            className="btn-primary inline-flex items-center gap-2 disabled:opacity-60"
+            onClick={() => void downloadReportPdf()}
+            disabled={pdfBusy}
           >
-            <Download className="h-4 w-4" />
-            Télécharger
+            <Download className={`h-4 w-4 ${pdfBusy ? "animate-pulse" : ""}`} />
+            {pdfBusy ? "Création du PDF…" : "Télécharger (PDF)"}
           </button>
           <button
             type="button"
@@ -401,6 +384,12 @@ export function PeriodReportDocument({
           </button>
         </div>
       </div>
+
+      {pdfError ? (
+        <p className="shrink-0 bg-rose-50 text-rose-800 text-sm px-4 py-2 border-b border-rose-100">
+          {pdfError}
+        </p>
+      ) : null}
 
       <div className="flex-1 overflow-y-auto bg-gradient-to-b from-slate-100 to-slate-200/80 p-4 sm:p-6">
         <div
