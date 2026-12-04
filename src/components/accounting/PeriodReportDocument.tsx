@@ -114,6 +114,28 @@ const REPORT_STYLES = `
 .period-report .report-table--holiday { min-width: 720px; }
 .period-report .report-table--holiday thead th:nth-child(2) { min-width: 108px; }
 .period-report .report-table--holiday thead th:nth-child(4) { min-width: 200px; }
+.period-report .report-section--compact { margin-top: 28px; }
+.period-report .report-section--compact .report-section-title { font-size: 13px; }
+.period-report .report-expense-legend {
+  font-size: 11px; color: #475569; margin: 0 0 12px; padding: 10px 12px 10px 28px;
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; line-height: 1.5;
+}
+.period-report .report-expense-legend li { margin-bottom: 4px; }
+.period-report .report-expense-legend li:last-child { margin-bottom: 0; }
+.period-report .report-expense-compact-wrap { max-width: 100%; }
+.period-report .report-table--expense-compact { font-size: 11px; }
+.period-report .report-table--expense-compact thead th { padding: 6px 10px; font-size: 10px; }
+.period-report .report-table--expense-compact tbody td { padding: 6px 10px; vertical-align: top; }
+.period-report .report-table--expense-compact tfoot td { padding: 8px 10px; font-size: 11px; }
+.period-report .report-type-badge {
+  display: inline-block; font-size: 9px; font-weight: 700; padding: 2px 5px;
+  border-radius: 4px; letter-spacing: 0.03em; text-transform: uppercase;
+}
+.period-report .report-type-badge.variable { background: #e0e7ff; color: #3730a3; }
+.period-report .report-type-badge.fixe { background: #f3e8ff; color: #6b21a8; }
+.period-report .report-expense-label { font-weight: 500; color: #1e293b; }
+.period-report .report-expense-sub { font-size: 10px; color: #64748b; margin-top: 3px; line-height: 1.35; max-width: 420px; }
+.period-report .report-expense-empty { font-size: 11px; color: #64748b; padding: 8px 0; }
 .period-report .report-footer { margin-top: 40px; font-size: 11px; color: #94a3b8; }
 @media print {
   .period-report .report-table-wrap { border: 1px solid #cbd5e1; break-inside: avoid; }
@@ -191,6 +213,75 @@ function ReportTable({
   );
 }
 
+type ExpenseDetailLine = {
+  sortKey: string;
+  kind: "variable" | "fixe";
+  dateLabel: string;
+  label: string;
+  hint?: string;
+  amount: string;
+};
+
+function expenseHints(parts: (string | undefined)[]): string | undefined {
+  const p = parts.map((x) => x?.trim()).filter((x) => x && x !== "—") as string[];
+  return p.length > 0 ? p.join(" · ") : undefined;
+}
+
+function ExpenseDetailCompactTable({
+  lines,
+  totalLabel,
+}: {
+  lines: ExpenseDetailLine[];
+  totalLabel: string;
+}) {
+  if (lines.length === 0) {
+    return (
+      <p className="report-expense-empty">
+        Aucune dépense (hors salaires) enregistrée sur cette période.
+      </p>
+    );
+  }
+  return (
+    <div className="report-table-wrap report-expense-compact-wrap">
+      <table className="report-table report-table--expense-compact">
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Date</th>
+            <th>Dépense</th>
+            <th className="num">Montant</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line, i) => (
+            <tr key={`${line.sortKey}-${line.label}-${i}`}>
+              <td>
+                <span className={`report-type-badge ${line.kind}`}>
+                  {line.kind === "variable" ? "Var." : "Fixe"}
+                </span>
+              </td>
+              <td className="muted">{line.dateLabel}</td>
+              <td className="text">
+                <span className="report-expense-label">{line.label}</span>
+                {line.hint ? (
+                  <div className="report-expense-sub">{line.hint}</div>
+                ) : null}
+              </td>
+              <td className="num">{line.amount}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan={3}>Total (hors salaires)</td>
+            <td className="num">{totalLabel}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
 export function PeriodReportDocument({
   report,
   onClose,
@@ -236,69 +327,70 @@ export function PeriodReportDocument({
       ? revenueItems.map((r) => [r.label, formatCad(r.amountCents)])
       : [["Aucun revenu saisi", "—"]];
 
-  const expenseDetailSortable: { sortKey: string; row: string[] }[] = [];
+  const expenseDetailLines: ExpenseDetailLine[] = [];
 
   for (const e of journalExpItems) {
-    const period =
-      e.accountingPeriodStart && e.accountingPeriodEnd
-        ? e.accountingPeriodStart === e.accountingPeriodEnd
-          ? e.accountingPeriodStart
-          : `${e.accountingPeriodStart} → ${e.accountingPeriodEnd}`
-        : "—";
-    expenseDetailSortable.push({
-      sortKey: e.journalDate ?? "",
-      row: [
-        "Variable",
-        e.journalDate
-          ? format(parseISO(e.journalDate), "d MMM yyyy", { locale: fr })
-          : "—",
-        e.label,
-        formatCad(e.amountCents),
-        period,
-        e.splitGroupId && e.invoiceDate ? `${e.invoiceDate} (répartie)` : "—",
-        e.sourceName ?? "—",
-        e.note ?? "—",
-      ],
+    const dateIso = e.journalDate ?? "";
+    const dateLabel = dateIso
+      ? format(parseISO(dateIso), "d MMM yy", { locale: fr })
+      : "—";
+    const periodStart = e.accountingPeriodStart ?? "";
+    const periodEnd = e.accountingPeriodEnd ?? "";
+    const periodSpan =
+      periodStart && periodEnd
+        ? periodStart === periodEnd
+          ? periodStart
+          : `${periodStart} → ${periodEnd}`
+        : undefined;
+    const spreadOverMonths = Boolean(e.splitGroupId);
+    expenseDetailLines.push({
+      sortKey: dateIso,
+      kind: "variable",
+      dateLabel,
+      label: e.label,
+      amount: formatCad(e.amountCents),
+      hint: expenseHints([
+        spreadOverMonths
+          ? "Montant réparti sur plusieurs mois"
+          : periodSpan && periodSpan !== dateIso
+            ? `Comptabilisé sur la période ${periodSpan}`
+            : undefined,
+        e.sourceName ? `Fournisseur : ${e.sourceName}` : undefined,
+        e.note ?? undefined,
+      ]),
     });
   }
 
   for (const f of report.fixedExpenses) {
-    const period =
+    const dateIso = f.invoiceDate ?? f.periodStart;
+    const dateLabel = dateIso
+      ? format(parseISO(dateIso), "d MMM yy", { locale: fr })
+      : "—";
+    const periodSpan =
       f.periodStart === f.periodEnd
         ? f.periodStart
         : `${f.periodStart} → ${f.periodEnd}`;
-    const invoiceCell =
-      f.invoiceDate && f.invoiceDate !== f.periodStart
-        ? `${f.invoiceDate}${f.splitGroupId ? " (répartie)" : ""}`
-        : "—";
-    const dateDisplay = f.invoiceDate
-      ? format(parseISO(f.invoiceDate), "d MMM yyyy", { locale: fr })
-      : f.periodStart;
-    expenseDetailSortable.push({
-      sortKey: f.invoiceDate ?? f.periodStart,
-      row: [
-        "Fixe",
-        dateDisplay,
-        f.label,
-        formatCad(f.amountCents),
-        period,
-        invoiceCell,
-        f.sourceName ?? "—",
-        f.note ?? "—",
-      ],
+    expenseDetailLines.push({
+      sortKey: dateIso,
+      kind: "fixe",
+      dateLabel,
+      label: f.label,
+      amount: formatCad(f.amountCents),
+      hint: expenseHints([
+        f.splitGroupId || f.periodStart !== f.periodEnd
+          ? `Tranche comptable : ${periodSpan}`
+          : undefined,
+        f.sourceName ? `Fournisseur : ${f.sourceName}` : undefined,
+        f.note ?? undefined,
+      ]),
     });
   }
 
-  expenseDetailSortable.sort((a, b) => {
+  expenseDetailLines.sort((a, b) => {
     const d = a.sortKey.localeCompare(b.sortKey);
     if (d !== 0) return d;
-    return a.row[2]!.localeCompare(b.row[2]!, "fr");
+    return a.label.localeCompare(b.label, "fr");
   });
-
-  const expenseDetailRows =
-    expenseDetailSortable.length > 0
-      ? expenseDetailSortable.map((x) => x.row)
-      : [["—", "—", "Aucune dépense sur la période", "—", "—", "—", "—", "—"]];
 
   const expenseDetailTotalCents =
     report.expenses.otherDailyCents + report.expenses.fixedExpensesCents;
@@ -517,43 +609,27 @@ export function PeriodReportDocument({
             />
           </section>
 
-          <section className="report-section">
+          <section className="report-section report-section--compact">
             <h2 className="report-section-title">
-              {showSalaryDetails ? "4. Dépenses détaillées" : "3. Dépenses détaillées"}
+              {showSalaryDetails ? "4. Autres dépenses (hors paie)" : "3. Autres dépenses (hors paie)"}
             </h2>
-            <p className="report-section-hint">
-              <strong>Variable</strong> = saisie au journal du jour · <strong>Fixe</strong> =
-              dépenses fixes (rubrique 5). Les colonnes période et facture indiquent les
-              répartitions sur plusieurs mois le cas échéant.
-            </p>
-            <ReportTable
-              headers={[
-                { label: "Origine" },
-                { label: "Date" },
-                { label: "Description" },
-                { label: "Montant ($)", align: "right" },
-                { label: "Période comptable" },
-                { label: "Facture" },
-                { label: "Responsable" },
-                { label: "Note" },
-              ]}
-              rows={expenseDetailRows}
-              foot={[
-                "Total",
-                "",
-                "",
-                formatCad(expenseDetailTotalCents),
-                "",
-                "",
-                "",
-                "",
-              ]}
-              cellClass={(j) => {
-                if (j === 3) return "num";
-                if (j === 0 || j === 1 || j === 4 || j === 5) return "muted";
-                if (j === 2 || j === 7) return "text";
-                return undefined;
-              }}
+            <ul className="report-expense-legend">
+              <li>
+                <strong>Var.</strong> — Dépense du jour au journal (achat ponctuel, frais
+                courants).
+              </li>
+              <li>
+                <strong>Fixe</strong> — Dépense enregistrée comme « fixe » au journal (loyer,
+                abonnement, facture récurrente).
+              </li>
+              <li>
+                Les <strong>salaires</strong> et cotisations sont dans la section paie ; elles ne
+                sont pas listées ici.
+              </li>
+            </ul>
+            <ExpenseDetailCompactTable
+              lines={expenseDetailLines}
+              totalLabel={formatCad(expenseDetailTotalCents)}
             />
           </section>
 
