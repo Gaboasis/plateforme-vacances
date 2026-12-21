@@ -208,25 +208,24 @@ export function validateVacationRequest(
     }
   }
 
-  // Nombre de demandes **acceptées** sur l’année de congés en cours (1 avr → 31 mars).
-  // Les demandes refusées, annulées ou encore en attente ne comptent pas.
-  const currentVacationYear = getVacationYearStartYear(today);
+  // Année de congés de la période demandée (1 avr → 31 mars), pas l’année « aujourd’hui ».
+  // Une demande pour des dates après le 31 mars n’est pas bloquée par le plafond
+  // de l’année en cours. Seules les demandes acceptées de cette année-là comptent.
+  const vacationYearStart = getVacationYearStartYear(start);
+  const yearLabel = formatVacationYearLabel(vacationYearStart);
   const maxPerYear = rules.maxRequestsPerYear ?? 2;
-  const requestsThisYear = vacationRequests.filter(
-    (r) =>
-      r.educatorId === request.educatorId &&
-      r.status === "accepted" &&
-      isDateInVacationYear(new Date(r.createdAt), currentVacationYear)
+  const acceptedThisVacationYear = acceptedRequestCountForYear(
+    request.educatorId,
+    vacationYearStart,
+    vacationRequests
   );
-  if (requestsThisYear.length >= maxPerYear) {
+  if (acceptedThisVacationYear >= maxPerYear) {
     return {
       valid: false,
-      reason: `Vous avez déjà ${maxPerYear} demande(s) acceptée(s) sur la période ${formatVacationYearLabel(currentVacationYear)}.`,
+      reason: `Vous avez déjà ${maxPerYear} demande(s) acceptée(s) sur la période ${yearLabel}.`,
     };
   }
 
-  const vacationYearStart = getVacationYearStartYear(start);
-  const yearLabel = formatVacationYearLabel(vacationYearStart);
   const dayCap = rules.maxAcceptedVacationDaysPerYear;
   if (dayCap != null && dayCap > 0) {
     const projectedDays = projectedAcceptedVacationDaysInYear(

@@ -2422,6 +2422,12 @@ export default function AdminPage() {
               <label className="mb-2 block text-sm font-medium text-slate-700">
                 Demandes acceptées max. par année (1 avr → 31 mars, par personne)
               </label>
+              <p className="mb-2 text-xs text-slate-500">
+                Compte seulement les demandes acceptées dont les dates tombent dans
+                l&apos;année de congés de la période demandée. Une demande pour après le
+                31 mars n&apos;est pas bloquée par le plafond de l&apos;année en cours.
+                Refusées et annulées ne comptent pas.
+              </p>
               <input
                 type="number"
                 min={1}
