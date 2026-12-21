@@ -2420,7 +2420,7 @@ export default function AdminPage() {
             </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">
-                Demandes max. par année (1 avr → 31 mars, par personne)
+                Demandes acceptées max. par année (1 avr → 31 mars, par personne)
               </label>
               <input
                 type="number"
@@ -2498,8 +2498,9 @@ export default function AdminPage() {
                 />
                 <p className="mt-1 text-xs text-slate-500">
                   Chaque demande acceptée compte pour l&apos;année de congés (1 avril → 31
-                  mars) de sa date de début. Si « demandes max. par année » (ci-dessus) est
-                  plus bas, cette limite-là s&apos;applique d&apos;abord.
+                  mars) de sa date de début. Les demandes refusées ou annulées ne comptent
+                  pas. Si « demandes acceptées max. par année » (ci-dessus) est plus bas,
+                  cette limite-là s&apos;applique d&apos;abord.
                 </p>
               </div>
             </div>

@@ -208,20 +208,20 @@ export function validateVacationRequest(
     }
   }
 
-  // Nombre de demandes sur l’année de congés en cours (1 avr → 31 mars)
+  // Nombre de demandes **acceptées** sur l’année de congés en cours (1 avr → 31 mars).
+  // Les demandes refusées, annulées ou encore en attente ne comptent pas.
   const currentVacationYear = getVacationYearStartYear(today);
   const maxPerYear = rules.maxRequestsPerYear ?? 2;
   const requestsThisYear = vacationRequests.filter(
     (r) =>
       r.educatorId === request.educatorId &&
-      isDateInVacationYear(new Date(r.createdAt), currentVacationYear) &&
-      r.status !== "rejected" &&
-      r.status !== "cancelled"
+      r.status === "accepted" &&
+      isDateInVacationYear(new Date(r.createdAt), currentVacationYear)
   );
   if (requestsThisYear.length >= maxPerYear) {
     return {
       valid: false,
-      reason: `Vous avez déjà ${maxPerYear} demande(s) sur la période ${formatVacationYearLabel(currentVacationYear)}.`,
+      reason: `Vous avez déjà ${maxPerYear} demande(s) acceptée(s) sur la période ${formatVacationYearLabel(currentVacationYear)}.`,
     };
   }
 
